@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline'; connect-src 'none';">
+  <title>Zero-Upload Browser PII Redactor — 100% Local Processing</title>
+  <meta name="description" content="Free, MIT-licensed 100% client-side browser PII redactor for plain text and CSV files. Validates credit cards (Luhn), IBANs (ISO 7064 Mod 97-10), SSNs, emails, phones, UK NINO, EU VAT, and IPv4 with zero uploads.">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="container">
+    <header class="site-header">
+      <div class="brand-wrap">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            <path d="M9 12l2 2 4-4"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">Zero-Upload Browser PII Redactor</h1>
+          <p class="brand-subtitle">100% Local Processing &bull; Algorithmic Checksum Validators &bull; MIT Free Sample</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <span class="offline-badge" title="No network calls, no analytics, no telemetry. Disconnect Wi-Fi and test it.">
+          <span class="offline-dot" aria-hidden="true"></span>
+          Zero Network Calls — Safe to Run Offline
+        </span>
+        <a class="btn" href="./sample-guide.html">Safe AI CSV Guide</a>
+        <button type="button" class="btn" id="themeToggleBtn" aria-label="Toggle Light and Dark Theme">Dark Mode</button>
+      </div>
+    </header>
+
+    <section class="card" aria-label="Sanitization Controls">
+      <div class="controls-grid">
+        <div class="control-group">
+          <label class="group-label">Input Format</label>
+          <div class="segmented" role="group" aria-label="Input format selector">
+            <button type="button" id="formatCsvBtn" class="active">CSV / TSV (Up to 50 Rows)</button>
+            <button type="button" id="formatTextBtn">Plain Text</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <label class="group-label">Masking Mode</label>
+          <div class="segmented" role="group" aria-label="Masking mode selector">
+            <button type="button" id="modeIrreversibleBtn" class="active">Irreversible Redaction</button>
+            <button type="button" id="modeTokenBtn">Reversible Token Preview</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <label class="group-label">Quick Actions</label>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <button type="button" class="btn btn-primary" id="loadSampleBtn">Load Synthetic Payroll CSV</button>
+            <label class="btn" for="fileInput" style="margin:0;">Open Local File</label>
+            <input type="file" id="fileInput" accept=".csv,.tsv,.txt" hidden>
+            <button type="button" class="btn" id="clearBtn">Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="rules-bar" id="rulesBar" aria-label="Active PII Validators">
+        <label class="rule-chip"><input type="checkbox" data-rule="email" checked> Email</label>
+        <label class="rule-chip"><input type="checkbox" data-rule="iban" checked> IBAN (Mod 97-10)</label>
+        <label class="rule-chip"><input type="checkbox" data-rule="card" checked> Payment Card (Luhn)</label>
+        <label class="rule-chip"><input type="checkbox" data-rule="ssn" checked> US SSN (SSA rules)</label>
+        <label class="rule-chip"><input type="checkbox" data-rule="phone" checked> Intl Phone</label>
+        <label class="rule-chip"><input type="checkbox" data-rule="ipv4" checked> IPv4</label>
+        <label class="rule-chip"><input type="checkbox" data-rule="uk_nino" checked> UK NINO</label>
+        <label class="rule-chip"><input type="checkbox" data-rule="eu_vat" checked> EU VAT / TIN</label>
+      </div>
+    </section>
+
+    <div id="truncationBanner" class="notice-banner" hidden>
+      <strong>Free Sample CSV Cap Reached:</strong> This free MIT preview processes the header plus the first <strong>50 data rows</strong>. For unlimited CSV/TSV/JSON rows, column-aware masking (names, addresses, salaries), local AI-response re-hydration, and GDPR audit logs, see the offline Pro Toolkit below.
+    </div>
+
+    <section class="stats-strip" aria-label="Live Redaction Statistics">
+      <div class="stat-card">
+        <div class="stat-value" id="statTotal">0</div>
+        <div class="stat-label">Validated PII Matches</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="statRows">0</div>
+        <div class="stat-label" id="statRowsLabel">CSV Data Rows Processed</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="statCategories">0</div>
+        <div class="stat-label">PII Categories Flagged</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="statNetwork">0 KB</div>
+        <div class="stat-label">Data Uploaded (Air-Gapped)</div>
+      </div>
+    </section>
+
+    <section class="workspace-grid" aria-label="Editor Workspace">
+      <div class="pane">
+        <div class="pane-header">
+          <h2 class="pane-title">1. Local Input (Never Leaves Your Browser)</h2>
+          <span style="font-size:0.78rem; color:var(--text-muted);" id="inputMeta">0 chars</span>
+        </div>
+        <textarea id="inputArea" class="code-area" spellcheck="false" placeholder="Paste CSV, TSV, or plain text here — or click 'Load Synthetic Payroll CSV' above..."></textarea>
+        <div class="drop-hint">Tip: You can drag &amp; drop a local <code>.csv</code>, <code>.tsv</code>, or <code>.txt</code> file directly onto the input box.</div>
+      </div>
+
+      <div class="pane">
+        <div class="pane-header">
+          <h2 class="pane-title">2. Sanitized Output</h2>
+          <div class="pane-actions">
+            <button type="button" class="btn" id="copyBtn">Copy Output</button>
+            <button type="button" class="btn btn-primary" id="downloadBtn">Download Sanitized</button>
+          </div>
+        </div>
+        <textarea id="outputArea" class="code-area" readonly spellcheck="false" placeholder="Sanitized output appears instantly in real time..."></textarea>
+        <div class="drop-hint" id="outputStatus">Ready. All processing runs locally in browser memory.</div>
+      </div>
+    </section>
+
+    <section class="card" id="breakdownSection" hidden>
+      <h2 class="pane-title" style="margin-bottom:10px;">Match Breakdown &amp; Token Preview</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th>Matches</th>
+              <th>Sample Replacement</th>
+            </tr>
+          </thead>
+          <tbody id="breakdownBody"></tbody>
+        </table>
+      </div>
+      <div id="tokenPreviewWrap" style="margin-top:14px;" hidden>
+        <h3 style="font-size:0.88rem; margin:0 0 6px;">Local Session Token Preview (Read-Only in Free Edition)</h3>
+        <p style="font-size:0.82rem; color:var(--text-muted); margin:0 0 8px;">Deterministic tokens let an LLM preserve entity relationships (e.g., <code>[EMAIL_001]</code> appearing twice). <strong>GDPR Art. 4(5) Note:</strong> Reversible pseudonymized output remains personal data while a token map exists. Full local token-map export (for encrypted local storage &amp; deletion after use) and offline AI-response re-hydration are included in the Pro Kit.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Token</th>
+                <th>Original Value (Local Memory Only)</th>
+              </tr>
+            </thead>
+            <tbody id="tokenPreviewBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="notice-banner" aria-label="Honest Limitations and GDPR Terminology">
+      <strong>Honest Limitations, Token-Map Security &amp; GDPR Notice:</strong> Reversible <strong>pseudonymization</strong> (<code>[EMAIL_001]</code>) is <em>not</em> irreversible anonymization — under GDPR Art. 4(5), pseudonymized data remains personal data while any re-identification token map exists and requires encrypted local storage and prompt deletion after use. Even in irreversible redaction mode, <strong>automated pattern/heuristic redaction NEVER guarantees safe disclosure to external AI services</strong>; it can miss unstructured free-text names, addresses, bespoke IDs, or re-identifying quasi-identifiers. Always pair automated sanitization with mandatory human visual review and your organization's DPO/legal policy. Technical safeguard only — not legal advice.
+    </section>
+
+    <section class="card pro-cta" aria-label="Pro Toolkit Upgrade">
+      <div class="pro-grid">
+        <div>
+          <h2 style="margin:0 0 6px; font-size:1.2rem;">Need Unlimited Spreadsheets, Column-Aware Masking &amp; AI Re-Hydration?</h2>
+          <p style="margin:0; font-size:0.9rem; color:var(--text-muted);">
+            The <strong>Zero-Upload Pro PII Sanitizer &amp; AI Re-Hydration Studio</strong> is a one-time offline download (<code>file://</code> ready) built for finance, HR, legal, and operations teams.
+          </p>
+          <ul class="pro-features">
+            <li><strong>Unlimited CSV, TSV, JSON &amp; Text</strong> — zero row limits, nested JSON key &amp; array protection, collision-safe CSV header sanitization, 100% air-gapped.</li>
+            <li><strong>Column-Aware Header Rules</strong> — auto-pseudonymizes <code>name</code>, <code>employee</code>, <code>address</code>, <code>dob</code>, <code>salary</code>, <code>iban</code>, <code>email</code>, <code>ssn</code> columns and nested JSON structures.</li>
+            <li><strong>Local AI-Response Re-Hydration</strong> — paste ChatGPT/Claude's pseudonymized report + local token map to restore real names/IBANs offline (CSV, JSON &amp; text).</li>
+            <li><strong>Domain Presets + GDPR Art. 5 Audit Log CSV</strong> (hashed values, sanitized locations, zero raw PII) + Team Safe-AI SOP template.</li>
+          </ul>
+        </div>
+        <div class="pro-price-box">
+          <div style="font-size:0.78rem; font-weight:700; text-transform:uppercase; color:var(--accent);">Offline Commercial Kit</div>
+          <div class="price-tag">$29</div>
+          <div class="price-sub">One-time purchase &bull; Runs locally forever &bull; No subscription</div>
+          <button type="button" class="btn btn-primary" id="proCheckoutBtn" disabled style="width:100%;">
+            Checkout Disabled (Staging Preview)
+          </button>
+          <div style="font-size:0.76rem; color:var(--text-muted); margin-top:8px;" id="checkoutNotice">
+            Staging mode: checkout links are intentionally disabled prior to storefront release.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <div>Zero-Upload Browser PII Redactor v1.0.0 &bull; Free Sample licensed under <a href="./LICENSE-MIT">MIT License</a></div>
+      <div>Verify zero uploads anytime: Open DevTools &rarr; Network tab &rarr; Run sanitization (0 requests).</div>
+    </footer>
+  </div>
+
+  <script src="./tool-engine.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      // Explicit staging configuration: checkout buttons remain disabled until release.
+      var APP_CONFIG = Object.freeze({
+        enable_checkout_buttons: false,
+        checkout_url: ''
+      });
+
+      var engine = window.LocalPiiRedactor;
+      var state = {
+        format: 'csv',
+        mode: 'irreversible',
+        lastDelimiter: ',',
+        enabledRules: {
+          email: true,
+          iban: true,
+          card: true,
+          ssn: true,
+          phone: true,
+          ipv4: true,
+          uk_nino: true,
+          eu_vat: true
+        }
+      };
+
+      var elInput = document.getElementById('inputArea');
+      var elOutput = document.getElementById('outputArea');
+      var elInputMeta = document.getElementById('inputMeta');
+      var elOutputStatus = document.getElementById('outputStatus');
+      var elStatTotal = document.getElementById('statTotal');
+      var elStatRows = document.getElementById('statRows');
+      var elStatRowsLabel = document.getElementById('statRowsLabel');
+      var elStatCategories = document.getElementById('statCategories');
+      var elTruncation = document.getElementById('truncationBanner');
+      var elBreakdownSec = document.getElementById('breakdownSection');
+      var elBreakdownBody = document.getElementById('breakdownBody');
+      var elTokenPreviewWrap = document.getElementById('tokenPreviewWrap');
+      var elTokenPreviewBody = document.getElementById('tokenPreviewBody');
+      var elProCheckoutBtn = document.getElementById('proCheckoutBtn');
+
+      if (!APP_CONFIG.enable_checkout_buttons) {
+        elProCheckoutBtn.disabled = true;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function runSanitization() {
+        var raw = elInput.value || '';
+        elInputMeta.textContent = raw.length.toLocaleString() + ' chars';
+
+        if (!raw.trim()) {
+          elOutput.value = '';
+          elStatTotal.textContent = '0';
+          elStatRows.textContent = '0';
+          elStatCategories.textContent = '0';
+          elTruncation.hidden = true;
+          elBreakdownSec.hidden = true;
+          elOutputStatus.textContent = 'Ready. All processing runs locally in browser memory.';
+          return;
+        }
+
+        var result;
+        if (state.format === 'csv') {
+          result = engine.sanitizeCsv(raw, {
+            mode: state.mode,
+            enabledRules: state.enabledRules
+          });
+          state.lastDelimiter = result.delimiter;
+          elOutput.value = result.sanitizedCsv;
+          elStatRows.textContent = result.processedDataRows + (result.truncated ? ' / ' + result.totalDataRows : '');
+          elStatRowsLabel.textContent = 'CSV Data Rows Processed';
+          elTruncation.hidden = !result.truncated;
+          elOutputStatus.textContent = 'Sanitized ' + result.processedDataRows + ' CSV data row(s) locally in browser memory.';
+        } else {
+          result = engine.sanitizeText(raw, {
+            mode: state.mode,
+            enabledRules: state.enabledRules
+          });
+          elOutput.value = result.sanitizedText;
+          elStatRows.textContent = String(raw.split(/\r?\n/).length);
+          elStatRowsLabel.textContent = 'Text Lines Processed';
+          elTruncation.hidden = true;
+          elOutputStatus.textContent = 'Sanitized plain text locally in browser memory.';
+        }
+
+        var categories = Object.keys(result.stats.byCategory);
+        elStatTotal.textContent = String(result.stats.totalMatches);
+        elStatCategories.textContent = String(categories.length);
+
+        if (categories.length > 0) {
+          elBreakdownSec.hidden = false;
+          var rowsHtml = '';
+          for (var i = 0; i < categories.length; i++) {
+            var cat = categories[i];
+            var sampleTok = state.mode === 'pseudonymize' ? '[' + cat + '_001]' : '[REDACTED_' + cat + ']';
+            rowsHtml += '<tr><td><strong>' + escapeHtml(cat) + '</strong></td><td>' + result.stats.byCategory[cat] + '</td><td><code>' + escapeHtml(sampleTok) + '</code></td></tr>';
+          }
+          elBreakdownBody.innerHTML = rowsHtml;
+
+          var tokenKeys = Object.keys(result.tokenMap || {});
+          if (state.mode === 'pseudonymize' && tokenKeys.length > 0) {
+            elTokenPreviewWrap.hidden = false;
+            var tokHtml = '';
+            var limit = Math.min(tokenKeys.length, 25);
+            for (var t = 0; t < limit; t++) {
+              var k = tokenKeys[t];
+              tokHtml += '<tr><td><code>' + escapeHtml(k) + '</code></td><td><code>' + escapeHtml(result.tokenMap[k]) + '</code></td></tr>';
+            }
+            elTokenPreviewBody.innerHTML = tokHtml;
+          } else {
+            elTokenPreviewWrap.hidden = true;
+          }
+        } else {
+          elBreakdownSec.hidden = true;
+        }
+      }
+
+      // Format toggles
+      var btnCsv = document.getElementById('formatCsvBtn');
+      var btnText = document.getElementById('formatTextBtn');
+      btnCsv.addEventListener('click', function () {
+        state.format = 'csv';
+        btnCsv.classList.add('active');
+        btnText.classList.remove('active');
+        runSanitization();
+      });
+      btnText.addEventListener('click', function () {
+        state.format = 'text';
+        btnText.classList.add('active');
+        btnCsv.classList.remove('active');
+        runSanitization();
+      });
+
+      // Mode toggles
+      var btnIrr = document.getElementById('modeIrreversibleBtn');
+      var btnTok = document.getElementById('modeTokenBtn');
+      btnIrr.addEventListener('click', function () {
+        state.mode = 'irreversible';
+        btnIrr.classList.add('active');
+        btnTok.classList.remove('active');
+        runSanitization();
+      });
+      btnTok.addEventListener('click', function () {
+        state.mode = 'pseudonymize';
+        btnTok.classList.add('active');
+        btnIrr.classList.remove('active');
+        runSanitization();
+      });
+
+      // Rule checkboxes
+      var ruleInputs = document.querySelectorAll('#rulesBar input[type="checkbox"]');
+      for (var i = 0; i < ruleInputs.length; i++) {
+        ruleInputs[i].addEventListener('change', function (e) {
+          var ruleId = e.target.getAttribute('data-rule');
+          state.enabledRules[ruleId] = e.target.checked;
+          runSanitization();
+        });
+      }
+
+      // Input events & drag/drop
+      elInput.addEventListener('input', runSanitization);
+      elInput.addEventListener('dragover', function (e) {
+        e.preventDefault();
+      });
+      elInput.addEventListener('drop', function (e) {
+        e.preventDefault();
+        var file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) readLocalFile(file);
+      });
+
+      document.getElementById('fileInput').addEventListener('change', function (e) {
+        var file = e.target.files && e.target.files[0];
+        if (file) readLocalFile(file);
+        e.target.value = '';
+      });
+
+      function readLocalFile(file) {
+        var reader = new FileReader();
+        reader.onload = function () {
+          elInput.value = String(reader.result || '');
+          if (/\.(csv|tsv)$/i.test(file.name)) {
+            state.format = 'csv';
+            btnCsv.classList.add('active');
+            btnText.classList.remove('active');
+          } else if (/\.txt$/i.test(file.name)) {
+            state.format = 'text';
+            btnText.classList.add('active');
+            btnCsv.classList.remove('active');
+          }
+          runSanitization();
+        };
+        reader.readAsText(file);
+      }
+
+      document.getElementById('loadSampleBtn').addEventListener('click', function () {
+        state.format = 'csv';
+        btnCsv.classList.add('active');
+        btnText.classList.remove('active');
+        elInput.value = engine.SAMPLE_CSV_FIXTURE;
+        runSanitization();
+      });
+
+      document.getElementById('clearBtn').addEventListener('click', function () {
+        elInput.value = '';
+        runSanitization();
+      });
+
+      document.getElementById('copyBtn').addEventListener('click', function () {
+        if (!elOutput.value) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(elOutput.value).then(function () {
+            elOutputStatus.textContent = 'Copied sanitized output to clipboard.';
+          });
+        } else {
+          elOutput.select();
+          document.execCommand('copy');
+          elOutputStatus.textContent = 'Copied sanitized output to clipboard.';
+        }
+      });
+
+      document.getElementById('downloadBtn').addEventListener('click', function () {
+        if (!elOutput.value) return;
+        var ext = state.format === 'csv' ? (state.lastDelimiter === '\t' ? 'tsv' : 'csv') : 'txt';
+        var mime = ext === 'csv' ? 'text/csv;charset=utf-8' : 'text/plain;charset=utf-8';
+        var blob = new Blob([elOutput.value], { type: mime });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'sanitized-output.' + ext;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        elOutputStatus.textContent = 'Downloaded sanitized-output.' + ext + ' locally.';
+      });
+
+      // Light / Dark theme toggle
+      var themeBtn = document.getElementById('themeToggleBtn');
+      themeBtn.addEventListener('click', function () {
+        var root = document.documentElement;
+        var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        root.setAttribute('data-theme', next);
+        themeBtn.textContent = next === 'dark' ? 'Light Mode' : 'Dark Mode';
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>How to Redact &amp; Pseudonymize CSV Spreadsheets Before ChatGPT or Claude Without Cloud Upload</title>
+  <meta name="description" content="Step-by-step guide to redacting and pseudonymizing PII in CSV spreadsheets locally in your browser before pasting into ChatGPT, Claude, or Gemini — with algorithmic IBAN and Luhn validation, GDPR Art. 4(5) terminology, and zero cloud uploads.">
+  <link rel="canonical" href="https://local-pii-redactor.example.com/sample-guide.html">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "How to Redact and Pseudonymize CSV Spreadsheets Before ChatGPT or Claude Without Cloud Upload",
+    "description": "Step-by-step guide to redacting and pseudonymizing PII in CSV spreadsheets locally in your browser before pasting into ChatGPT, Claude, or Gemini — with algorithmic IBAN and Luhn validation, GDPR Art. 4(5) distinctions, and zero cloud uploads.",
+    "inLanguage": "en",
+    "datePublished": "2026-12-03",
+    "author": {
+      "@type": "Organization",
+      "name": "Autonomous Revenue Engine"
+    },
+    "isAccessibleForFree": true
+  }
+  </script>
+</head>
+<body>
+  <div class="container">
+    <header class="site-header">
+      <div class="brand-wrap">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            <path d="M9 12l2 2 4-4"></path>
+          </svg>
+        </div>
+        <div>
+          <p class="brand-title" style="margin:0;">Safe AI Spreadsheet Guide</p>
+          <p class="brand-subtitle">Zero-Upload Browser PII Redactor &bull; Public Technical Reference</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span class="offline-badge"><span class="offline-dot" aria-hidden="true"></span> 100% Static Offline Guide</span>
+        <a class="btn btn-primary" href="./index.html">Open Free PII Redactor</a>
+      </div>
+    </header>
+
+    <main class="card guide-article">
+      <article>
+        <h1>How to Redact &amp; Pseudonymize CSV Spreadsheets Before ChatGPT or Claude Without Cloud Upload</h1>
+        <p style="color:var(--text-muted); font-size:0.95rem;">
+          <strong>Direct Answer:</strong> To reduce personal-data exposure before analyzing a CSV spreadsheet with ChatGPT, Claude, or Gemini, run a <strong>100% client-side browser sanitizer</strong> locally on your device before pasting. Replace structured identifiers (emails, IBANs, payment cards, SSNs, phone numbers, tax IDs — including any PII embedded in header rows) with deterministic tokens like <code>[IBAN_001]</code> or <code>[EMAIL_001]</code>, always perform a mandatory human visual review against your DPO/legal policy, and confirm zero outbound network traffic in your browser's DevTools Network tab.
+        </p>
+
+        <nav aria-label="Table of Contents" style="background:var(--surface-alt); border:1px solid var(--border); border-radius:8px; padding:12px 16px; margin:18px 0;">
+          <strong>In This Guide</strong>
+          <ol style="margin:8px 0 0; padding-left:20px; font-size:0.9rem;">
+            <li><a href="#why-zero-upload">Why Cloud-Based PII Redactors Defeat the Purpose</a></li>
+            <li><a href="#algorithmic-vs-regex">Algorithmic Checksum Validation vs. Naive Regexes</a></li>
+            <li><a href="#step-by-step">Step-by-Step: Sanitizing a CSV Spreadsheet Offline</a></li>
+            <li><a href="#redaction-vs-pseudonymization">Pseudonymization (GDPR Art. 4(5)) vs. Irreversible Anonymization</a></li>
+            <li><a href="#verify-offline">How to Verify Zero Uploads in Browser DevTools</a></li>
+            <li><a href="#limitations">Honest Limitations &amp; Mandatory Human Visual Review</a></li>
+          </ol>
+        </nav>
+
+        <section id="why-zero-upload">
+          <h2>1. Why Cloud-Based PII Redactors Defeat the Purpose</h2>
+          <p>
+            Many online "CSV anonymizer" tools ask you to upload your payroll sheet, CRM export, or invoice register to a remote backend server so their API can strip sensitive fields. Under GDPR Article 5(1)(f) (integrity and confidentiality) and Article 28 (processor obligations), uploading raw personal data to an unvetted third-party web server creates a brand-new sub-processor exposure before you ever reach your AI assistant.
+          </p>
+          <p>
+            A <strong>zero-upload client-side sanitizer</strong> runs JavaScript strictly inside your local browser tab. Your file is read via the browser's local <code>FileReader</code> API, transformed in RAM, and written back to your disk via a local <code>Blob</code> download — meaning zero bytes leave your machine.
+          </p>
+        </section>
+
+        <section id="algorithmic-vs-regex">
+          <h2>2. Algorithmic Checksum Validation vs. Naive Regexes</h2>
+          <p>
+            Naive regex-only redactors routinely corrupt spreadsheets by redacting innocent 16-digit order IDs, timestamps, or product SKUs as "credit cards" or "SSNs." Reliable local sanitization pairs structural pattern matching with mathematical checksum verification:
+          </p>
+          <ul>
+            <li><strong>Payment Cards (Luhn Mod 10):</strong> Candidate 13–19 digit sequences are verified with the Luhn checksum before masking, preserving non-Luhn invoice or tracking numbers.</li>
+            <li><strong>International Bank Accounts (ISO 7064 Mod 97-10 IBAN):</strong> Verifies official per-country IBAN length (e.g., DE 22, GB 22, FR 27, NL 18, JO 30) and computes the exact Mod 97-10 remainder (<code>=== 1</code>) before redacting.</li>
+            <li><strong>US Social Security Numbers (SSA Rules):</strong> Rejects invalid area prefixes (<code>000</code>, <code>666</code>, <code>900–999</code>), group <code>00</code>, and serial <code>0000</code>.</li>
+            <li><strong>UK NINO &amp; EU VAT/TIN:</strong> Applies HMRC prefix exclusion rules and EU member-state VAT structures.</li>
+            <li><strong>RFC 4180 CSV Parsing:</strong> Properly handles quoted cells containing embedded commas, escaped double quotes (<code>""</code>), and multi-line notes so column alignment never breaks.</li>
+          </ul>
+        </section>
+
+        <section id="step-by-step">
+          <h2>3. Step-by-Step: Sanitizing a CSV Spreadsheet Offline</h2>
+          <ol>
+            <li><strong>Open the Local Redactor:</strong> Launch <a href="./index.html">Zero-Upload Browser PII Redactor</a> (you can even save the HTML/JS files locally and turn off Wi-Fi).</li>
+            <li><strong>Select Format &amp; Mode:</strong> Choose <em>CSV / TSV</em> and select either <em>Irreversible Redaction</em> (<code>[REDACTED_EMAIL]</code>) or <em>Reversible Token Preview</em> (<code>[EMAIL_001]</code>).</li>
+            <li><strong>Load Your File Locally:</strong> Click <em>Open Local File</em> or drag-and-drop your spreadsheet into the input editor.</li>
+            <li><strong>Inspect Match Breakdown:</strong> Review the live match count by category (Email, IBAN, Card, SSN, Phone, IPv4, UK NINO, EU VAT).</li>
+            <li><strong>Check Unstructured Columns:</strong> Scan free-text columns (such as <code>notes</code>, <code>employee_name</code>, or <code>home_address</code>) and remove or generalize any plain-text names before copying.</li>
+            <li><strong>Download or Copy into ChatGPT / Claude:</strong> Paste only the sanitized CSV into your AI prompt to ask for formula generation, variance summaries, or anomaly analysis.</li>
+          </ol>
+
+          <h3>Example: Before vs. After Local Pseudonymization</h3>
+<pre>BEFORE (Local Synthetic Data):
+REC-101,Finance,alex.morgan@example.org,DE89 3704 0044 0532 0130 00,4111 1111 1111 1111
+
+AFTER (Pseudonymized — Perform Mandatory Visual Review Before Sharing):
+REC-101,Finance,[EMAIL_001],[IBAN_001],[CARD_001]</pre>
+        </section>
+
+        <section id="redaction-vs-pseudonymization">
+          <h2>4. Pseudonymization (GDPR Art. 4(5)) vs. Irreversible Anonymization</h2>
+          <p>
+            <strong>Deterministic reversible pseudonymization</strong> assigns consistent session tokens (<code>[EMAIL_001]</code>, <code>[IBAN_001]</code>) so the same identifier maps to the same token across rows. This lets an LLM detect duplicate payments, cross-row anomalies, or repeat customer tickets without seeing raw values. <strong>Critical GDPR Art. 4(5) Distinction:</strong> Reversible pseudonymization is <em>not</em> irreversible anonymization. As long as a local token map (<code>.tokenmap.json</code>) or any re-identification key exists, pseudonymized data <strong>remains personal data under GDPR Art. 4(5)</strong>. Always keep local token maps on encrypted storage, never transmit them alongside sanitized output, and delete them promptly once offline re-hydration concludes.
+          </p>
+          <p>
+            <strong>Irreversible redaction</strong> replaces every match with a generic marker such as <code>[REDACTED_IBAN]</code> (or collision-safe header markers like <code>[REDACTED_HEADER_EMAIL_001]</code>) without retaining a local mapping table. Even in irreversible mode, true legal anonymization depends on removing indirect quasi-identifiers and context-specific clues that could still single out an individual.
+          </p>
+        </section>
+
+        <section id="verify-offline">
+          <h2>5. How to Verify Zero Uploads in Browser DevTools</h2>
+          <p>Never trust a privacy claim on faith — verify it in 15 seconds:</p>
+          <ol>
+            <li>Open the tool in Chrome, Edge, Firefox, or Safari.</li>
+            <li>Press <code>F12</code> (or <code>Cmd+Option+I</code>) and click the <strong>Network</strong> tab.</li>
+            <li>Click the <em>Clear</em> icon in the Network tab, and optionally switch to <strong>Offline</strong> throttling (or disconnect Wi-Fi).</li>
+            <li>Click <em>Load Synthetic Payroll CSV</em> or drop a local CSV file and click <em>Download Sanitized</em>.</li>
+            <li>Confirm that <strong>0 network requests</strong> appear in the Network log.</li>
+          </ol>
+        </section>
+
+        <section id="limitations">
+          <h2>6. Honest Limitations &amp; Mandatory Human Visual Review</h2>
+          <p>
+            Automated algorithmic redactors excel at structured identifiers with clear syntax or mathematical checksums. However, <strong>automated redaction NEVER guarantees safe disclosure to external AI services</strong>. No pattern or heuristic engine can guarantee 100% detection of unstructured free-text personal details (such as arbitrary person names like "Jordan Taylor", informal street addresses, rare company-specific account codes written inside prose notes, or re-identifying quasi-identifiers).
+          </p>
+          <p>
+            Always combine automated sanitization with column-level header review and <strong>mandatory human visual review</strong> before sharing data externally. Nothing in this guide constitutes formal legal advice; consult your Data Protection Officer (DPO) or legal counsel for regulatory compliance decisions.
+          </p>
+        </section>
+
+        <section style="margin-top:28px; padding:18px; border-radius:10px; background:var(--accent-soft); border:1px solid var(--accent);">
+          <h2 style="margin-top:0; border:none; padding:0;">Try It Now — Zero Uploads, Free Forever (MIT)</h2>
+          <p style="margin:8px 0 14px;">
+            Test the free open-source browser redactor right now with up to 50 CSV rows and built-in synthetic payroll data. Need unlimited CSV/TSV/JSON files, column-aware masking for names/salaries/addresses, offline AI-response re-hydration, and GDPR Art. 5 audit logs? Explore the offline Pro Toolkit inside the tool page.
+          </p>
+          <a class="btn btn-primary" href="./index.html">Launch Free Zero-Upload PII Redactor</a>
+        </section>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <div>Zero-Upload Browser PII Redactor &bull; <a href="./index.html">Back to Tool</a> &bull; <a href="./LICENSE-MIT">MIT License</a></div>
+      <div>Educational technical guide — not legal advice.</div>
+    </footer>
+  </div>
+</body>
+</html>
